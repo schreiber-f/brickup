@@ -1,10 +1,6 @@
 use crate::services::{
-    set_service::SetService,
-    import_service::ImportService,
-    image_service::ImageService,
-    part_service::PartService,
-    user_set_service::UserSetService,
-    user_part_progress_service::UserPartProgressService,
+    image_service::ImageService, import_service::ImportService, part_service::PartService,
+    pick_list_service::PickListService, set_service::SetService, user_set_service::UserSetService,
 };
 
 #[derive(Clone)]
@@ -14,5 +10,6 @@ pub struct AppState {
     pub image_service: ImageService,
     pub part_service: PartService,
     pub user_set_service: UserSetService,
-    pub progress_service: UserPartProgressService,
+    pub pick_list_service: PickListService,
+    pub api_key_configured: bool,
 }

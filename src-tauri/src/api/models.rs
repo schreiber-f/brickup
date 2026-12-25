@@ -1,16 +1,21 @@
 use serde::Deserialize;
-use serde::Serialize;
 use strum::Display;
 
-#[derive(Debug, Deserialize)]
-pub struct SearchResponse {
+#[derive(Debug, Clone, Deserialize)]
+pub struct Paginated<T> {
     pub count: u32,
     pub next: Option<String>,
     pub previous: Option<String>,
-    pub results: Vec<SetSummary>,
+    pub results: Vec<T>,
 }
 
-#[derive(Debug, Deserialize)]
+pub type SearchResponse = Paginated<SetSummary>;
+pub type SetPartsResponse = Paginated<SetPart>;
+pub type MinifigsResponse = Paginated<Minifig>;
+pub type ThemesResponse = Paginated<Theme>;
+pub type PartCategoriesResponse = Paginated<PartCategory>;
+
+#[derive(Debug, Clone, Deserialize)]
 pub struct SetSummary {
     pub set_num: String,
     pub name: String,
@@ -20,34 +25,30 @@ pub struct SetSummary {
 
     pub set_img_url: Option<String>,
 
+    #[serde(default)]
     pub set_url: String,
 
+    #[serde(default)]
     pub last_modified_dt: String,
 }
 
-
-#[derive(Debug, Serialize, Display)]
+#[derive(Debug, Clone, Copy, Display)]
 pub enum Ordering {
-    #[serde(rename = "year")]
+    #[strum(serialize = "year")]
     Year,
-
-    #[serde(rename = "-year")]
+    #[strum(serialize = "-year")]
     YearDesc,
-
-    #[serde(rename = "num_parts")]
+    #[strum(serialize = "num_parts")]
     Parts,
-
-    #[serde(rename = "-num_parts")]
+    #[strum(serialize = "-num_parts")]
     PartsDesc,
-
-    #[serde(rename = "name")]
+    #[strum(serialize = "name")]
     Name,
-
-    #[serde(rename = "-name")]
+    #[strum(serialize = "-name")]
     NameDesc,
 }
 
-#[derive(Debug, Serialize)]
+#[derive(Debug)]
 pub struct SearchSetsRequest {
     pub search: Option<String>,
     pub page: u32,
@@ -64,15 +65,7 @@ pub struct SearchSetsRequest {
     pub ordering: Option<Ordering>,
 }
 
-#[derive(Debug, Deserialize)]
-pub struct SetPartsResponse {
-    pub count: u32,
-    pub next: Option<String>,
-    pub previous: Option<String>,
-    pub results: Vec<SetPart>,
-}
-
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Clone, Deserialize)]
 pub struct SetPart {
     pub set_num: String,
 
@@ -83,11 +76,10 @@ pub struct SetPart {
     pub element_id: Option<String>,
 
     pub part: Part,
-
     pub color: Color,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Clone, Deserialize)]
 pub struct Part {
     pub part_num: String,
 
@@ -95,10 +87,13 @@ pub struct Part {
 
     pub part_cat_id: u32,
 
+    #[serde(default)]
+    pub category_name: String,
+
     pub part_img_url: Option<String>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Clone, Deserialize)]
 pub struct Color {
     pub id: u32,
 
@@ -109,13 +104,22 @@ pub struct Color {
     pub is_trans: bool,
 }
 
-pub struct ImportedSet {
-    pub summary: SetSummary,
-    pub parts: Vec<SetPart>,
+#[derive(Debug, Clone, Deserialize)]
+pub struct Minifig {
+    pub set_num: String,
+    pub set_name: String,
+    pub quantity: u32,
+    pub set_img_url: Option<String>,
 }
 
-pub struct ImportedImageData {
-    pub set_num: String,
-    pub set_image: Option<String>,
-    pub part_images: Vec<(String,String)>,
+#[derive(Debug, Clone, Deserialize)]
+pub struct Theme {
+    pub id: u32,
+    pub name: String,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct PartCategory {
+    pub id: u32,
+    pub name: String,
 }

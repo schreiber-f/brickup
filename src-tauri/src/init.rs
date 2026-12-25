@@ -1,122 +1,67 @@
+use std::path::{Path, PathBuf};
+
 use anyhow::Result;
-use directories::ProjectDirs;
 
 use crate::{
     api::client::RebrickableClient,
     database::{
-        database::Database,
-        schema,
-        repositories_bundle::Repositories,
+        database::Database, repositories_bundle::Repositories, schema,
     },
     services::{
-        image_service::ImageService,
-        set_service::SetService,
-        import_service::ImportService,
-        part_service::PartService,
-        user_set_service::UserSetService,
-        user_part_progress_service::UserPartProgressService,
+        image_service::ImageService, import_service::ImportService,
+        part_service::PartService, pick_list_service::PickListService,
+        set_service::SetService, user_set_service::UserSetService,
     },
     state::AppState,
 };
 
+fn load_environment() {
+    if std::env::var("REBRICKABLE_API_KEY").is_ok() {
+        return;
+    }
 
-pub async fn initialize() -> Result<AppState> {
     dotenvy::dotenv().ok();
+    if std::env::var("REBRICKABLE_API_KEY").is_ok() {
+        return;
+    }
 
-    let dirs = ProjectDirs::from(
-        "com",
-        "BrickUp",
-        "BrickUp",
-    )
-        .expect("Could not determine app directory");
+    // Im Entwicklungsmodus liegt die .env im src-tauri-Ordner, auch wenn der
+    // Arbeitsordner der App woanders liegt.
+    let manifest_env = Path::new(env!("CARGO_MANIFEST_DIR")).join(".env");
+    let _ = dotenvy::from_path(manifest_env);
+}
 
-
-    let data_dir = dirs.data_dir();
-
-    tokio::fs::create_dir_all(data_dir)
-        .await?;
-
+pub async fn initialize(data_dir: PathBuf) -> Result<AppState> {
+    load_environment();
+    tokio::fs::create_dir_all(&data_dir).await?;
 
     let db_path = data_dir.join("brickup.db");
+    println!("Database: {}", db_path.display());
 
+    let database = Database::new(&db_path).await?;
+    schema::initialize(database.pool()).await?;
 
-    let database_url = format!(
-        "sqlite://{}",
-        db_path.display()
-    );
+    let repos = Repositories::new(database.pool());
 
+    let api_key = std::env::var("REBRICKABLE_API_KEY")
+        .ok()
+        .filter(|key| !key.trim().is_empty());
+    let api_key_configured = api_key.is_some();
+    let client = RebrickableClient::new(api_key);
 
-    println!(
-        "Database: {}",
-        database_url
-    );
+    let image_service = ImageService::new(repos.clone(), data_dir.join("images")).await?;
+    println!("Image directory: {}", image_service.root().display());
 
-
-    let database = Database::new(
-        &database_url
-    )
-        .await?;
-
-
-    schema::initialize(
-        database.pool()
-    )
-        .await?;
-
-
-    let repos = Repositories::new(
-        database.pool()
-    );
-
-
-    let api_key = std::env::var(
-        "REBRICKABLE_API_KEY"
-    )
-        .expect("Missing REBRICKABLE_API_KEY");
-
-
-    let client = RebrickableClient::new(
-        api_key
-    );
-
-
-    let set_service = SetService::new(
-        client.clone(),
-        repos.clone(),
-        database.clone()
-    );
-
-
-    let image_service = ImageService::new(
-        repos.clone()
-    )
-        .await?;
-
-
+    let set_service = SetService::new(client, repos.clone(), database.clone());
     let import_service = ImportService::new(
         set_service.clone(),
         repos.clone(),
         database.clone(),
         image_service.clone(),
     );
-
-
-    let part_service = PartService::new(
-        repos.clone()
-    );
-
-
-    let user_set_service = UserSetService::new(
-        repos.clone(),
-    );
-
-
-    let progress_service =
-        UserPartProgressService::new(
-            repos.clone(),
-            database.clone(),
-        );
-
+    let part_service = PartService::new(repos.clone());
+    let user_set_service = UserSetService::new(repos.clone());
+    let pick_list_service = PickListService::new(repos, database.clone());
 
     Ok(AppState {
         set_service,
@@ -124,6 +69,7 @@ pub async fn initialize() -> Result<AppState> {
         image_service,
         part_service,
         user_set_service,
-        progress_service,
+        pick_list_service,
+        api_key_configured,
     })
 }
